@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Holiday Claw Machine</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --red: #c92434;
+      --red-dark: #7d121d;
+      --gold: #f7d574;
+      --green: #1f5c3e;
+      --bg1: #04070d;
+      --bg2: #0a1220;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-family: "Courier New", monospace;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(247, 213, 116, 0.08), transparent 52%),
+        linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 100%);
+      color: #fff;
+      touch-action: manipulation;
+    }
+
+    #snow {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .music-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 30;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(247, 213, 116, 0.6);
+      background: rgba(6, 10, 18, 0.88);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 1px;
+      cursor: pointer;
+    }
+
+    .cabinet {
+      position: relative;
+      z-index: 2;
+      width: min(94vw, 370px);
+      background: linear-gradient(180deg, #b81e2d 0%, #7d111c 100%);
+      border-radius: 22px 22px 16px 16px;
+      padding: 14px 14px 18px;
+      border: 2px solid var(--gold);
+      box-shadow:
+        0 0 40px rgba(247, 213, 116, 0.3),
+        0 0 85px rgba(201, 36, 52, 0.32),
+        0 24px 55px rgba(0, 0, 0, 0.78);
+    }
+
+    .marquee {
+      text-align: center;
+      padding: 10px 8px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1b4d34, #0d2b1c);
+      border: 2px solid var(--gold);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 18px rgba(247, 213, 116, 0.45);
+    }
+
+    .marquee h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: 2px;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(247, 213, 116, 0.9);
+    }
+
+    .lights {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 6px;
+    }
+
+    .bulb {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      animation: blink 1.2s infinite alternate;
+    }
+    .bulb:nth-child(3n+1) { background: #ff5964; box-shadow: 0 0 8px #ff5964; animation-delay: 0s; }
+    .bulb:nth-child(3n+2) { background: #ffe066; box-shadow: 0 0 8px #ffe066; animation-delay: 0.4s; }
+    .bulb:nth-child(3n)   { background: #5ce1a6; box-shadow: 0 0 8px #5ce1a6; animation-delay: 0.8s; }
+
+    @keyframes blink {
+      from { opacity: 0.4; transform: scale(0.85); }
+      to   { opacity: 1; transform: scale(1.14); }
+    }
+
+    .glass {
+      position: relative;
+      height: 300px;
+      border-radius: 12px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.16), transparent 55%),
+        linear-gradient(180deg, #0c1624 0%, #142438 78%, #d2dfec 78%, #e9f0f7 100%);
+      border: 3px solid #f2cf6c;
+      box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.5);
+    }
+
+    .glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, rgba(255,255,255,0.12) 0%, transparent 28%, transparent 72%, rgba(255,255,255,0.06) 100%);
+      z-index: 8;
+    }
+
+    /* Ragdoll Claw Assembly */
+    .claw-pivot {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 0;
+      height: 0;
+      z-index: 6;
+      transform-origin: top center;
+    }
+
+    .claw-cable {
+      position: absolute;
+      top: 0;
+      left: -2px;
+      width: 4px;
+      height: 44px;
+      background: #cfd8e3;
+      box-shadow: 0 0 6px rgba(255,255,255,0.35);
+    }
+
+    .claw-head {
+      position: absolute;
+      bottom: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 46px;
+      height: 26px;
+    }
+
+    /* Plushies inside the machine */
+    .plush {
+      position: absolute;
+      width: 82px;
+      height: 102px;
+      z-index: 3;
+      transform-origin: 50% 18%;
+      filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35));
+      transition: opacity 0.35s ease;
+    }
+
+    .plush.back-row {
+      z-index: 2;
+      filter: brightness(0.86) drop-shadow(0 5px 5px rgba(0,0,0,0.35));
+    }
+
+    .plush.held {
+      z-index: 7;
+      filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.45));
+    }
+
+    .plush.gone {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Dangling head pivot inside SVG */
+    .plush [data-head] {
+      transform-box: fill-box;
+      transform-origin: 50% 90%;
+    }
+
+    /* Visible mini tag attached to every plushie */
+    .mini-tag {
+      position: absolute;
+      right: 2px;
+      top: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      animation: mini-swing 2.8s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    .mini-string {
+      width: 1.5px;
+      height: 12px;
+      background: #f7e9be;
+    }
+
+    .mini-paper {
+      width: 14px;
+      height: 18px;
+      background: linear-gradient(160deg, #f7e9be, #d9ba70);
+      border: 1px solid #8f6b29;
+      border-radius: 2px;
+      font-size: 8px;
+      color: #6e4e18;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.35);
+    }
+
+    @keyframes mini-swing {
+      from { transform: rotate(-12deg); }
+      to   { transform: rotate(12deg); }
+    }
+
+    /* Prize Outlet Chute */
+    .chute-wrap {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .chute {
+      position: relative;
+      width: 96px;
+      height: 68px;
+      border-radius: 10px;
+      background: #0a0f16;
+      border: 2px solid var(--gold);
+      overflow: hidden;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 6px 14px rgba(0,0,0,0.8);
+    }
+
+    .chute-label {
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: rgba(247, 213, 116, 0.85);
+      text-align: center;
+      z-index: 1;
+    }
+
+    .chute-glass {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(200, 235, 255, 0.45), rgba(140, 195, 230, 0.18));
+      border-top: 2px solid rgba(255, 255, 255, 0.55);
+      transform-origin: top center;
+      transition: transform 0.55s cubic-bezier(0.22, 1.3, 0.36, 1);
+      z-index: 3;
+    }
+
+    .chute.open .chute-glass {
+      transform: perspective(200px) rotateX(68deg);
+    }
+
+    .chute.ready {
+      box-shadow: 0 0 22px rgba(247, 213, 116, 0.95), inset 0 6px 14px rgba(0,0,0,0.5);
+      animation: pulse-chute 1s infinite alternate;
+    }
+
+    @keyframes pulse-chute {
+      from { transform: scale(1); }
+      to   { transform: scale(1.06); }
+    }
+
+    .controls {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      height: 52px;
+      padding: 0 16px;
+      border: 2px solid var(--gold);
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1f5c3e, #123624);
+      color: #fff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0a2015;
+    }
+
+    .ctrl-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a2015; }
+
+    .ctrl-btn.drop {
+      background: linear-gradient(180deg, #f7d574, #d4a63a);
+      color: #2b1d07;
+      box-shadow: 0 4px 0 #8a661a;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+
+    .status {
+      margin: 10px 0 0;
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: rgba(255, 240, 200, 0.92);
+      min-height: 14px;
+    }
+
+    /* Inspect Plushie Screen (Zooms closer to face!) */
+    .inspect-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(4, 7, 13, 0.92);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .inspect-overlay.show { opacity: 1; pointer-events: auto; }
+
+    .inspect-hint {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: rgba(247, 213, 116, 0.9);
+    }
+
+    .inspect-stage {
+      width: 280px;
+      height: 310px;
+      display: grid;
+      place-items: center;
+      perspective: 750px;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .inspect-plush {
+      position: relative;
+      width: 225px;
+      height: 278px;
+      transform-style: preserve-3d;
+      transform: scale(0.35) translateY(120px);
+      opacity: 0;
+      transition: transform 0.65s cubic-bezier(0.22, 1.35, 0.36, 1), opacity 0.4s ease;
+      filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.65));
+    }
+
+    .inspect-overlay.show .inspect-plush {
+      transform: scale(1.1) translateY(0) rotateX(0deg) rotateY(0deg);
+      opacity: 1;
+    }
+
+    .inspect-plush.dragging-now {
+      transition: none !important;
+    }
+
+    .inspect-plush.dropping {
+      transition: transform 0.65s ease-in, opacity 0.55s ease !important;
+      transform: translateY(115vh) rotate(24deg) scale(0.75) !important;
+      opacity: 0 !important;
+    }
+
+    /* Big visible tag swinging in inspect view */
+    .inspect-plush .mini-tag {
+      right: 4px;
+      top: 128px;
+    }
+    .inspect-plush .mini-string {
+      width: 2.5px;
+      height: 34px;
+    }
+    .inspect-plush .mini-paper {
+      width: 38px;
+      height: 48px;
+      font-size: 18px;
+      border-width: 1.5px;
+      border-radius: 4px;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .inspect-actions { display: flex; gap: 12px; }
+
+    .act-btn {
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: 2px solid var(--gold);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+    }
+
+    .act-btn.read { background: var(--gold); color: #2b1d07; }
+    .act-btn.putdown { background: rgba(201, 36, 52, 0.92); color: #fff; }
+
+    .letter-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(0, 0, 0, 0.68);
+      display: grid;
+      place-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .letter-modal.show { opacity: 1; pointer-events: auto; }
+
+    .paper {
+      width: min(86vw, 340px);
+      padding: 28px 24px;
+      border-radius: 6px;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 250, 224, 0.9), transparent 55%),
+        linear-gradient(160deg, #f5e6b8 0%, #ead39a 55%, #dec07d 100%);
+      border: 1px solid #c9a96a;
+      color: #3a2a16;
+      font-family: Georgia, serif;
+      text-align: center;
+      box-shadow: 0 0 36px rgba(247, 213, 116, 0.55), 0 22px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .paper h2 { margin: 0 0 10px; font-size: 1.15rem; color: #7d121d; }
+    .paper p { margin: 0 0 18px; font-size: 1.05rem; line-height: 1.5; font-style: italic; }
+
+    .close-letter {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 999px;
+      background: #7d121d;
+      color: #fff;
+      font-family: "Courier New", monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow"></canvas>
+  <button class="music-btn" id="musicBtn" type="button">♪ music: off</button>
+
+  <main class="cabinet">
+    <header class="marquee">
+      <h1>✦ XMAS CLAW ✦</h1>
+      <div class="lights">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span>
+      </div>
+    </header>
+
+    <section class="glass" id="glass">
+      <div class="claw-pivot" id="clawPivot">
+        <div class="claw-cable" id="clawCable">
+          <svg class="claw-head" viewBox="0 0 46 26" xmlns="http://www.w3.org/2000/svg">
+            <rect x="17" y="0" width="12" height="7" rx="3" fill="#f7d574"/>
+            <path d="M20 7 L7 19 L12 24" fill="none" stroke="#dbe3ec" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M26 7 L39 19 L34 24" fill="none" stroke="#dbe3ec" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div id="plushField"></div>
+    </section>
+
+    <div class="chute-wrap">
+      <button class="chute" id="chute" type="button" aria-label="Prize outlet">
+        <span class="chute-label" id="chuteLabel">PRIZE<br>CHUTE</span>
+        <span class="chute-glass"></span>
+      </button>
+
+      <div class="controls">
+        <button class="ctrl-btn" id="leftBtn" type="button" aria-label="Move left">◀</button>
+        <button class="ctrl-btn drop" id="dropBtn" type="button">DROP</button>
+        <button class="ctrl-btn" id="rightBtn" type="button" aria-label="Move right">▶</button>
+      </div>
+    </div>
+
+    <p class="status" id="status">line up the claw & press DROP</p>
+  </main>
+
+  <section class="inspect-overlay" id="inspectOverlay">
+    <p class="inspect-hint">drag up/down or sideways to tilt it ✨</p>
+    <div class="inspect-stage" id="inspectStage">
+      <div class="inspect-plush" id="inspectPlush"></div>
+    </div>
+    <div class="inspect-actions">
+      <button class="act-btn read" id="readBtn" type="button">read letter</button>
+      <button class="act-btn putdown" id="putDownBtn" type="button">put it down</button>
+    </div>
+  </section>
+
+  <div class="letter-modal" id="letterModal">
+    <div class="paper">
+      <h2 id="letterTitle">note</h2>
+      <p id="letterBody"></p>
+      <button class="close-letter" id="closeLetterBtn" type="button">close note</button>
+    </div>
+  </div>
+
+  <script>
+    const messages = {
+      wukong: {
+        title: "Sun Wukong",
+        text: "The son of the sun is a blessed one walking on earth"
+      },
+      arthur: {
+        title: "Arthur Morgan",
+        text: "You are a great man, Auren"
+      }
+    };
+
+    const tagHTML = `
+      <div class="mini-tag" data-tag="true">
+        <div class="mini-string"></div>
+        <div class="mini-paper">✉</div>
+      </div>
+    `;
+
+    // Sun Wukong with symmetrical hair, arms, legs, staff, and dangling head group
+    const wukongSVG = `
+      <svg viewBox="0 0 120 155" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <!-- Staff behind -->
+        <g transform="rotate(14 96 76)">
+          <rect x="92" y="18" width="7" height="118" rx="3" fill="#b81d2c"/>
+          <rect x="90" y="16" width="11" height="13" rx="2" fill="#f7d574"/>
+          <rect x="90" y="124" width="11" height="13" rx="2" fill="#f7d574"/>
+        </g>
+
+        <!-- Body, Arms & Legs -->
+        <g>
+          <!-- Legs & Boots -->
+          <rect x="42" y="116" width="13" height="22" rx="6" fill="#d97b29"/>
+          <rect x="65" y="116" width="13" height="22" rx="6" fill="#d97b29"/>
+          <rect x="39" y="132" width="19" height="10" rx="5" fill="#2b211b"/>
+          <rect x="62" y="132" width="19" height="10" rx="5" fill="#2b211b"/>
+
+          <!-- Arms & Hands -->
+          <rect x="20" y="82" width="18" height="13" rx="6.5" transform="rotate(-24 29 88)" fill="#d97b29"/>
+          <circle cx="20" cy="91" r="6.5" fill="#f7cfa6"/>
+          <rect x="82" y="82" width="18" height="13" rx="6.5" transform="rotate(24 91 88)" fill="#d97b29"/>
+          <circle cx="100" cy="91" r="6.5" fill="#f7cfa6"/>
+
+          <!-- Torso (Golden tunic + red sash) -->
+          <rect x="36" y="76" width="48" height="44" rx="16" fill="#f4b942"/>
+          <path d="M36 92 L84 92 L84 102 L36 102 Z" fill="#c92434"/>
+          <path d="M36 78 Q60 90 84 78 L86 87 Q60 98 34 87 Z" fill="#c92434"/>
+          <path d="M68 85 L80 108 L70 112 L59 88 Z" fill="#a81b28"/>
+        </g>
+
+        <!-- Dangling Head Group -->
+        <g data-head="true">
+          <!-- Ears -->
+          <circle cx="25" cy="48" r="9.5" fill="#c46a22"/>
+          <circle cx="25" cy="48" r="4.8" fill="#f7cfa6"/>
+          <circle cx="95" cy="48" r="9.5" fill="#c46a22"/>
+          <circle cx="95" cy="48" r="4.8" fill="#f7cfa6"/>
+
+          <!-- Symmetrical spiky hair crown -->
+          <polygon points="33,30 24,14 44,20" fill="#d97b29"/>
+          <polygon points="44,20 46,6 56,16" fill="#d97b29"/>
+          <polygon points="52,16 60,2 68,16" fill="#e08434"/>
+          <polygon points="64,16 74,6 76,20" fill="#d97b29"/>
+          <polygon points="76,20 96,14 87,30" fill="#d97b29"/>
+
+          <!-- Main Head -->
+          <circle cx="60" cy="48" r="32" fill="#d97b29"/>
+
+          <!-- Peach-shaped face mask -->
+          <path d="M35 46 Q46 34 60 40 Q74 34 85 46 Q86 68 60 72 Q34 68 35 46 Z" fill="#f7cfa6"/>
+
+          <!-- Golden Circlet Headband -->
+          <path d="M30 34 Q60 24 90 34" fill="none" stroke="#f7d574" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M51 30 Q60 20 69 30" fill="none" stroke="#f7d574" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="60" cy="27" r="2.8" fill="#c92434"/>
+
+          <!-- Sharp golden-amber eyes & brows -->
+          <path d="M40 44 L54 47" stroke="#6e3a1d" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M80 44 L66 47" stroke="#6e3a1d" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="48" cy="51" rx="4.2" ry="3.8" fill="#2b1b12"/>
+          <ellipse cx="72" cy="51" rx="4.2" ry="3.8" fill="#2b1b12"/>
+          <circle cx="48" cy="51.2" r="2.1" fill="#f5b82e"/>
+          <circle cx="72" cy="51.2" r="2.1" fill="#f5b82e"/>
+          <circle cx="46.5" cy="49.5" r="1.1" fill="#fff"/>
+          <circle cx="70.5" cy="49.5" r="1.1" fill="#fff"/>
+
+          <!-- Cheeky smirk -->
+          <path d="M53 62 Q61 67 69 59" fill="none" stroke="#6e3a1d" stroke-width="2.4" stroke-linecap="round"/>
+          <ellipse cx="41" cy="58" rx="4" ry="2.2" fill="#f28c8c" opacity="0.65"/>
+          <ellipse cx="79" cy="58" rx="4" ry="2.2" fill="#f28c8c" opacity="0.65"/>
+        </g>
+      </svg>
+    `;
+
+    // Arthur Morgan with accurate cowboy hat, stubble, jacket, neckerchief, arms, legs, and dangling head
+    const arthurSVG = `
+      <svg viewBox="0 0 120 155" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <!-- Body, Arms & Legs -->
+        <g>
+          <!-- Legs & Boots -->
+          <rect x="42" y="116" width="14" height="22" rx="5" fill="#3a332d"/>
+          <rect x="64" y="116" width="14" height="22" rx="5" fill="#3a332d"/>
+          <rect x="39" y="132" width="20" height="10" rx="5" fill="#241913"/>
+          <rect x="61" y="132" width="20" height="10" rx="5" fill="#241913"/>
+
+          <!-- Arms & Hands -->
+          <rect x="20" y="82" width="18" height="13" rx="6.5" transform="rotate(-20 29 88)" fill="#8f633a"/>
+          <circle cx="20" cy="91" r="6" fill="#efd0b4"/>
+          <rect x="82" y="82" width="18" height="13" rx="6.5" transform="rotate(20 91 88)" fill="#8f633a"/>
+          <circle cx="100" cy="91" r="6" fill="#efd0b4"/>
+
+          <!-- Tan Gunslinger Jacket + Blue Shirt -->
+          <rect x="36" y="76" width="48" height="44" rx="14" fill="#8f633a"/>
+          <rect x="48" y="76" width="24" height="44" fill="#4f6d8a"/>
+          <!-- Satchel strap -->
+          <path d="M40 78 L80 116" stroke="#4d311a" stroke-width="5.5"/>
+          <!-- Black Neckerchief -->
+          <polygon points="45,76 75,76 60,92" fill="#22262b"/>
+          <path d="M56 76 L64 76 L60 82 Z" fill="#3b424a"/>
+        </g>
+
+        <!-- Dangling Head Group -->
+        <g data-head="true">
+          <!-- Hair peeking behind ears -->
+          <circle cx="33" cy="52" r="10" fill="#593f2b"/>
+          <circle cx="87" cy="52" r="10" fill="#593f2b"/>
+
+          <!-- Head -->
+          <circle cx="60" cy="50" r="29" fill="#efd0b4"/>
+
+          <!-- Rugged stubble / beard -->
+          <path d="M33 55 Q60 86 87 55 Q84 79 60 81 Q36 79 33 55 Z" fill="#7d5d40" opacity="0.55"/>
+          <!-- Mustache line -->
+          <path d="M48 61 Q60 58 72 61" fill="none" stroke="#66482f" stroke-width="2.5" stroke-linecap="round"/>
+
+          <!-- Parted brown hair under hat brim -->
+          <path d="M31 44 Q42 30 58 36 Q74 30 89 44 L86 33 L34 33 Z" fill="#593f2b"/>
+
+          <!-- Serious brows & blue-grey eyes -->
+          <path d="M40 46 L54 47.5" stroke="#4d3522" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M80 46 L66 47.5" stroke="#4d3522" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="48" cy="52" r="3.6" fill="#3a5263"/>
+          <circle cx="72" cy="52" r="3.6" fill="#3a5263"/>
+          <circle cx="48" cy="52" r="1.8" fill="#182229"/>
+          <circle cx="72" cy="52" r="1.8" fill="#182229"/>
+          <circle cx="46.8" cy="50.5" r="1.1" fill="#fff"/>
+          <circle cx="70.8" cy="50.5" r="1.1" fill="#fff"/>
+
+          <!-- Subtle tired smile -->
+          <path d="M53 65 Q60 67.5 67 64" fill="none" stroke="#4f3320" stroke-width="2.2" stroke-linecap="round"/>
+
+          <!-- Cowboy Hat -->
+          <ellipse cx="60" cy="31" rx="46" ry="10.5" fill="#2e2119"/>
+          <path d="M33 29 L38 8 Q60 3 82 8 L87 29 Z" fill="#3f2d22"/>
+          <path d="M35 25 Q60 31 85 25" fill="none" stroke="#c8a878" stroke-width="3.5" stroke-dasharray="6 3"/>
+        </g>
+      </svg>
+    `;
+
+    // 6 plushies: 3 Sun Wukong + 3 Arthur Morgan arranged in a cozy pile
+    const plushSpecs = [
+      { id: "w1", type: "wukong", x: 18, y: 40, rot: -10, back: true },
+      { id: "a1", type: "arthur", x: 49, y: 44, rot: 7,   back: true },
+      { id: "w2", type: "wukong", x: 80, y: 38, rot: 11,  back: true },
+      { id: "a2", type: "arthur", x: 25, y: 8,  rot: -6,  back: false },
+      { id: "w3", type: "wukong", x: 54, y: 6,  rot: 5,   back: false },
+      { id: "a3", type: "arthur", x: 82, y: 10, rot: -8,  back: false }
+    ];
+
+    const plushField = document.getElementById("plushField");
+    const plushObjs = plushSpecs.map((spec) => {
+      const el = document.createElement("div");
+      el.className = "plush" + (spec.back ? " back-row" : "");
+      el.style.left = spec.x + "%";
+      el.style.bottom = spec.y + "px";
+      el.style.marginLeft = "-41px";
+      el.style.transform = "rotate(" + spec.rot + "deg)";
+      el.innerHTML = (spec.type === "wukong" ? wukongSVG : arthurSVG) + tagHTML;
+      plushField.appendChild(el);
+      return { ...spec, el };
+    });
+
+    const clawPivot = document.getElementById("clawPivot");
+    const clawCable = document.getElementById("clawCable");
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+    const dropBtn = document.getElementById("dropBtn");
+    const status = document.getElementById("status");
+    const chute = document.getElementById("chute");
+    const chuteLabel = document.getElementById("chuteLabel");
+
+    const inspectOverlay = document.getElementById("inspectOverlay");
+    const inspectStage = document.getElementById("inspectStage");
+    const inspectPlush = document.getElementById("inspectPlush");
+    const readBtn = document.getElementById("readBtn");
+    const putDownBtn = document.getElementById("putDownBtn");
+
+    const letterModal = document.getElementById("letterModal");
+    const letterTitle = document.getElementById("letterTitle");
+    const letterBody = document.getElementById("letterBody");
+    const closeLetterBtn = document.getElementById("closeLetterBtn");
+    const musicBtn = document.getElementById("musicBtn");
+
+    // Ragdoll Claw + Dangling Head Physics State
+    let clawX = 50;
+    let targetX = 50;
+    let cableH = 44;
+    let targetH = 44;
+    let swingAngle = 0;
+    let swingVel = 0;
+    let headAngle = 0;
+    let headVel = 0;
+    let lastClawX = 50;
+
+    let busy = false;
+    let heldPlush = null;
+    let wonPlush = null;
+
+    function physicsLoop() {
+      const dx = targetX - clawX;
+      clawX += dx * 0.14;
+      cableH += (targetH - cableH) * 0.12;
+
+      const velX = clawX - lastClawX;
+      lastClawX = clawX;
+
+      const springForce = -0.14 * swingAngle - velX * 1.45;
+      swingVel = (swingVel + springForce) * 0.88;
+      swingAngle = Math.max(-24, Math.min(24, swingAngle + swingVel));
+
+      // Extra floppy head wobble driven by the claw swing
+      const headForce = -0.12 * headAngle - swingVel * 1.9;
+      headVel = (headVel + headForce) * 0.84;
+      headAngle = Math.max(-26, Math.min(26, headAngle + headVel));
+
+      clawPivot.style.left = clawX + "%";
+      clawPivot.style.transform = "rotate(" + swingAngle.toFixed(2) + "deg)";
+      clawCable.style.height = cableH.toFixed(1) + "px";
+
+      if (heldPlush) {
+        const el = heldPlush.el;
+        const bottomPx = 300 - cableH - 102;
+        el.style.left = clawX + "%";
+        el.style.bottom = bottomPx + "px";
+        el.style.transform = "rotate(" + (swingAngle * 1.3).toFixed(2) + "deg)";
+
+        const headEl = el.querySelector("[data-head]");
+        if (headEl) {
+          headEl.style.transform = "rotate(" + headAngle.toFixed(2) + "deg)";
+        }
+      }
+
+      requestAnimationFrame(physicsLoop);
+    }
+    physicsLoop();
+
+    leftBtn.addEventListener("click", () => {
+      if (busy || wonPlush) return;
+      targetX = Math.max(14, targetX - 12);
+      playBeep(440, 0.06);
+    });
+
+    rightBtn.addEventListener("click", () => {
+      if (busy || wonPlush) return;
+      targetX = Math.min(86, targetX + 12);
+      playBeep(520, 0.06);
+    });
+
+    dropBtn.addEventListener("click", async () => {
+      if (busy || wonPlush) return;
+      busy = true;
+      status.textContent = "dropping...";
+      playBeep(330, 0.12);
+
+      targetH = 185;
+      await wait(650);
+
+      let closest = null;
+      let bestDist = 18;
+      for (const p of plushObjs) {
+        const dist = Math.abs(p.x - targetX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = p;
+        }
+      }
+
+      if (!closest) {
+        status.textContent = "missed! swing over a plushie";
+        targetH = 44;
+        await wait(550);
+        busy = false;
+        return;
+      }
+
+      heldPlush = closest;
+      closest.el.classList.add("held");
+      status.textContent = "got one! carrying to chute...";
+      playBeep(660, 0.14);
+
+      targetH = 48;
+      await wait(650);
+
+      targetX = 16;
+      await wait(900);
+
+      // Reset dangling head transform before hiding
+      const headEl = closest.el.querySelector("[data-head]");
+      if (headEl) headEl.style.transform = "";
+
+      heldPlush = null;
+      closest.el.classList.add("gone");
+      chute.classList.add("open", "ready");
+      chuteLabel.innerHTML = "TAP TO<br>TAKE!";
+      status.textContent = "tap the open prize chute!";
+      playChime();
+
+      wonPlush = closest;
+      busy = false;
+    });
+
+    chute.addEventListener("click", () => {
+      if (!wonPlush) return;
+      chute.classList.remove("ready");
+      inspectPlush.classList.remove("dropping", "dragging-now");
+      inspectPlush.innerHTML =
+        (wonPlush.type === "wukong" ? wukongSVG : arthurSVG) + tagHTML;
+
+      const tag = inspectPlush.querySelector("[data-tag]");
+      if (tag) tag.addEventListener("click", openLetter);
+
+      inspectOverlay.classList.add("show");
+      playChime();
+    });
+
+    let dragging = false;
+    let startX = 0, startY = 0;
+
+    inspectStage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("[data-tag]")) return;
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      inspectPlush.classList.add("dragging-now");
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const nextY = Math.max(-32, Math.min(32, dx * 0.28));
+      const nextX = Math.max(-26, Math.min(26, -dy * 0.28));
+      inspectPlush.style.transform =
+        "scale(1.14) rotateX(" + nextX + "deg) rotateY(" + nextY + "deg)";
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      dragging = false;
+      inspectPlush.classList.remove("dragging-now");
+      if (!inspectPlush.classList.contains("dropping")) {
+        inspectPlush.style.transform = "";
+      }
+    });
+
+    function openLetter() {
+      if (!wonPlush) return;
+      const msg = messages[wonPlush.type];
+      letterTitle.textContent = msg.title;
+      letterBody.textContent = msg.text;
+      letterModal.classList.add("show");
+      playChime();
+    }
+
+    readBtn.addEventListener("click", openLetter);
+    closeLetterBtn.addEventListener("click", () => letterModal.classList.remove("show"));
+
+    putDownBtn.addEventListener("click", async () => {
+      if (!wonPlush) return;
+      const returning = wonPlush;
+      wonPlush = null;
+      playBeep(290, 0.14);
+
+      inspectPlush.classList.add("dropping");
+      await wait(620);
+      inspectOverlay.classList.remove("show");
+      chute.classList.remove("open", "ready");
+      chuteLabel.innerHTML = "PRIZE<br>CHUTE";
+
+      returning.el.classList.remove("held");
+      returning.el.style.left = returning.x + "%";
+      returning.el.style.bottom = returning.y + "px";
+      returning.el.style.transform = "rotate(" + returning.rot + "deg)";
+      setTimeout(() => returning.el.classList.remove("gone"), 120);
+
+      targetX = 50;
+      targetH = 44;
+      status.textContent = "line up the claw & press DROP";
+    });
+
+    function wait(ms) {
+      return new Promise((r) => setTimeout(r, ms));
+    }
+
+    let audioCtx = null;
+    let musicOn = false;
+    let musicTimer = null;
+    let idx = 0;
+
+    const arcadeTune = [
+      [659.25, 0.22], [659.25, 0.22], [659.25, 0.42],
+      [659.25, 0.22], [659.25, 0.22], [659.25, 0.42],
+      [659.25, 0.22], [783.99, 0.22], [523.25, 0.28], [587.33, 0.16], [659.25, 0.62],
+      [698.46, 0.22], [698.46, 0.22], [698.46, 0.28], [698.46, 0.18],
+      [698.46, 0.22], [659.25, 0.22], [659.25, 0.22], [659.25, 0.22],
+      [659.25, 0.22], [587.33, 0.22], [587.33, 0.22], [659.25, 0.22], [587.33, 0.42], [783.99, 0.42]
+    ];
+
+    function ensureAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playBeep(freq, dur) {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function playChime() {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const t = now + i * 0.06;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.6);
+      });
+    }
+
+    function loopMusic() {
+      if (!musicOn) return;
+      const note = arcadeTune[idx % arcadeTune.length];
+      playBeep(note[0], note[1] * 0.9);
+      idx++;
+      musicTimer = setTimeout(loopMusic, note[1] * 1000);
+    }
+
+    musicBtn.addEventListener("click", () => {
+      ensureAudio();
+      musicOn = !musicOn;
+      if (musicOn) {
+        musicBtn.textContent = "♪ music: on";
+        loopMusic();
+      } else {
+        clearTimeout(musicTimer);
+        musicBtn.textContent = "♪ music: off";
+      }
+    });
+
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let flakes = [];
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      flakes = Array.from({ length: 80 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.8 + 0.6,
+        s: Math.random() * 0.8 + 0.3
+      }));
+    }
+    window.addEventListener("resize", resize);
+    resize();
+    (function snowLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      for (const f of flakes) {
+        f.y += f.s;
+        if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      requestAnimationFrame(snowLoop);
+    })();
+  </script>
+</body>
+</html>
